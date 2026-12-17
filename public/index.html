@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Экспорт документов</title>
+  <style>
+    body{font:16px Arial,sans-serif;max-width:1000px;margin:35px auto;padding:0 18px;color:#202938}
+    header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
+    select,button,a.button{padding:9px 13px;border:1px solid #ccd3dd;border-radius:6px;background:#fff;color:#172033}
+    button{background:#263449;color:white;cursor:pointer} table{width:100%;border-collapse:collapse}
+    th,td{padding:11px;border:1px solid #dce1e8;text-align:left} th{background:#263449;color:white}
+    .actions{display:flex;gap:8px;flex-wrap:wrap} a{color:#2457a6}
+  </style>
+</head>
+<body>
+  <h1>Экспорт документов</h1>
+  <header>
+    <label for="status">Статус заказа:</label>
+    <select id="status">
+      <option value="">Все</option>
+      <option value="new">Новые</option>
+      <option value="paid">Оплаченные</option>
+      <option value="cancelled">Отменённые</option>
+    </select>
+    <button id="export">Экспорт в Excel (.xlsx)</button>
+  </header>
+  <table>
+    <thead><tr><th>Номер</th><th>Дата</th><th>Клиент</th><th>Статус</th><th>Позиций</th><th>Документы</th></tr></thead>
+    <tbody id="orders"><tr><td colspan="6">Загрузка...</td></tr></tbody>
+  </table>
+  <script>
+    const status = document.getElementById('status');
+    const body = document.getElementById('orders');
+    async function loadOrders() {
+      body.innerHTML = '<tr><td colspan="6">Загрузка...</td></tr>';
+      const query = status.value ? `?status=${encodeURIComponent(status.value)}` : '';
+      const response = await fetch(`/api/orders${query}`);
+      const data = await response.json();
+      body.innerHTML = '';
+      data.forEach(order => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${order.number}</td><td>${order.date}</td>
+          <td>${order.customer.name}</td><td>${order.status}</td>
+          <td>${order.items.length}</td>
+          <td class="actions">
+            <a target="_blank" href="/api/orders/${order.id}/pdf">Открыть PDF</a>
+            <a href="/api/orders/${order.id}/pdf?download=1">Скачать PDF</a>
+          </td>`;
+        body.appendChild(row);
+      });
+      if (!data.length) body.innerHTML = '<tr><td colspan="6">Заказы не найдены</td></tr>';
+    }
+    status.addEventListener('change', loadOrders);
+    document.getElementById('export').addEventListener('click', () => {
+      const query = status.value ? `?status=${encodeURIComponent(status.value)}` : '';
+      window.location.href = `/api/orders/export/xlsx${query}`;
+    });
+    loadOrders().catch(() => body.innerHTML = '<tr><td colspan="6">Ошибка загрузки</td></tr>');
+  </script>
+</body>
+</html>
